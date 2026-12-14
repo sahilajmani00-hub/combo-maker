@@ -1,5 +1,16 @@
 # Combo Maker
 
+## One local workspace
+
+Run `npm start` and open **http://localhost:4173/**. This is now the combined
+workspace for combo images, SKU pricing, stock imports, customer returns,
+inventory movements, and Meesho payout analysis. The standalone combo editor
+remains available at `/combo/` within the same server. The separate dashboard
+on port 8000 is no longer needed. Local inventory entries are saved in
+`data/operations.json`; export them from the Inventory & returns page for a
+portable copy. Pricing edits saved in a browser under the old port 8000 are
+separate browser storage and should be exported or re-entered on port 4173.
+
 Local browser tool for turning individual product photos into 2 / 3 / 4-product combo
 images. It has two sections:
 
@@ -8,6 +19,16 @@ images. It has two sections:
 - **AI angle combos** — sends the products to [Higgsfield](https://higgsfield.ai) and
   gets each combo back *re-photographed* from several camera angles, saved straight into
   folders on disk. This one does upload your photos, and it spends Higgsfield credits.
+
+## Invite-only hosted dashboard
+
+The managed Sites deployment uses invite-only sharing and sign-in through ChatGPT.
+There is no public signup. Address: https://sahil-combo-maker.sahilajmani00.chatgpt.site
+See [hosting and invitations](HOSTING.md) for access management and self-hosted alternatives.
+
+The hosted version supports browser-based photo composition and downloads. Photos stay
+in each user's browser. The existing AI, Drive, Cloudinary, and disk-template integrations
+remain local-only because they currently share the owner's credentials and filesystem.
 
 ## Run it
 

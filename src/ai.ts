@@ -259,6 +259,176 @@ export const reversePrompts = (payload: { model: string; folder: string; limit?:
     postJson(payload),
   )
 
+export type DriveRun = {
+  id?: string
+  status: 'running' | 'paused' | 'finished' | 'cancelled' | 'failed'
+  folder: string
+  total: number
+  done: number
+  skipped: number
+  failed: number
+  link: string | null
+  error: string | null
+  hosted?: number
+  hostError?: string | null
+  layout?: string
+  manifest?: { sku: string; images: { name: string; url: string; hosted?: string | null }[] }[]
+} | null
+
+export type DriveStatus = {
+  hasClient: boolean
+  connected: boolean
+  redirectUri: string
+  run: DriveRun
+}
+
+export const driveStatus = () => request<DriveStatus>('/api/drive')
+
+export type UploadTask = {
+  id: string
+  folder: string
+  status: string
+  total: number
+  done: number
+  failed: number
+  records: number
+  layout?: string
+  savedAt: string
+  current: boolean
+}
+
+export const listUploadTasks = () => request<{ tasks: UploadTask[] }>('/api/drive/tasks')
+export const resetUploadTask = (id: string) =>
+  request<{ tasks: UploadTask[] }>('/api/drive/tasks/reset', postJson({ id }))
+
+export const saveDriveClient = (clientId: string, clientSecret: string) =>
+  request<{ authUrl: string }>('/api/drive/client', postJson({ clientId, clientSecret }))
+
+/** Re-consent with the OAuth client already saved, no retyping. */
+export const reconnectDrive = () => request<{ authUrl: string }>('/api/drive/reconnect', postJson({}))
+
+export const disconnectDrive = () => request<{ connected: boolean }>('/api/drive/disconnect', postJson({}))
+
+export const scanDriveFolder = (folder: string) =>
+  request<{ name: string; images: number; subfolders: number }>('/api/drive/scan', postJson({ folder }))
+
+export const startDriveUpload = (folder: string, flipkart = false) =>
+  request<{ started: boolean; name: string; images: number }>('/api/drive/upload', postJson({ folder, flipkart }))
+
+export const cancelDriveUpload = () => request<{ run: DriveRun }>('/api/drive/cancel', postJson({}))
+
+/** One SKU's images, in the order they should be numbered. */
+export type DriveGroup = { sku: string; files: { name: string; type: string; data: string }[] }
+
+/**
+ * A batched Drive upload of images that only exist in the browser.
+ *
+ * Start once, send batches, finish — the same shape the extension queue uses,
+ * because a few hundred combos with their source photos is far more than one
+ * request can carry.
+ */
+export const startDriveImages = (folderName: string, layout: string) =>
+  request<{ started: boolean; folder: string; link: string | null }>('/api/drive/images/start', postJson({ folderName, layout }))
+
+export const pauseDriveImages = () => request<{ run: DriveRun }>('/api/drive/images/pause', postJson({}))
+
+export const resumeDriveImages = (layout: string, groups: { sku: string; count: number }[]) =>
+  request<{ run: DriveRun; completed: string[] }>('/api/drive/images/resume', postJson({ layout, groups }))
+
+export const sendDriveImages = (groups: DriveGroup[]) =>
+  request<{ done: number; failed: number }>('/api/drive/images/batch', postJson({ groups }))
+
+export const finishDriveImages = () => request<{ run: DriveRun }>('/api/drive/images/done', postJson({}))
+
+/** Where the spreadsheet of SKUs and image URLs is served from. */
+export type CloudinaryStatus = {
+  configured: boolean
+  cloudName: string
+  apiKeyHint?: string
+  /** URL of the test image the connection check uploaded, as proof it works. */
+  checkUrl?: string | null
+}
+
+/**
+ * Cloudinary holds the copy the listing URLs point at.
+ *
+ * Drive keeps the folder structure Flipkart's auto-fill reads, but its image
+ * URLs run through an undocumented Google path; these are the ones meant to
+ * still resolve days later when the listing is finally built.
+ */
+export const cloudinaryStatus = () => request<CloudinaryStatus>('/api/cloudinary')
+
+export const saveCloudinary = (cloudName: string, apiKey: string, apiSecret: string) =>
+  request<CloudinaryStatus>('/api/cloudinary', postJson({ cloudName, apiKey, apiSecret }))
+
+export const disconnectCloudinary = () =>
+  request<CloudinaryStatus>('/api/cloudinary/disconnect', postJson({}))
+
+export type HostedProduct = { name: string; url?: string; error?: string }
+
+/**
+ * Direct, durable URLs for the raw product photos in the Add products panel
+ * — independent of Drive and of any combo run, just "host these, hand back
+ * their links."
+ */
+export const uploadProductImages = (folder: string, files: { name: string; type: string; data: string }[]) =>
+  request<{ results: HostedProduct[] }>('/api/cloudinary/products', postJson({ folder, files }))
+
+export type R2Status = {
+  configured: boolean
+  accountId: string
+  bucket: string
+  publicUrl: string
+  accessKeyHint?: string
+}
+
+export const r2Status = () => request<R2Status>('/api/r2')
+
+export const saveR2 = (settings: {
+  accountId: string
+  bucket: string
+  accessKeyId: string
+  secretAccessKey: string
+  publicUrl: string
+}) => request<R2Status>('/api/r2', postJson(settings))
+
+export const disconnectR2 = () => request<R2Status>('/api/r2/disconnect', postJson({}))
+
+export const uploadProductImagesToR2 = (folder: string, files: { name: string; type: string; data: string }[]) =>
+  request<{ results: HostedProduct[] }>('/api/r2/products', postJson({ folder, files }))
+
+export const uploadZipToR2 = (file: File) =>
+  request<{ id: string; name: string; total: number }>('/api/r2/archive', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/zip', 'X-File-Name': encodeURIComponent(file.name) },
+    body: file,
+  })
+
+export type R2ZipImport = {
+  id: string
+  name: string
+  status: 'running' | 'finished' | 'failed'
+  total: number
+  done: number
+  failed: number
+  error: string | null
+  results?: { name: string; url?: string; error?: string }[]
+}
+
+export const r2ZipImportStatus = (id: string) => request<R2ZipImport>(`/api/r2/archive/${encodeURIComponent(id)}`)
+
+export const sceneStatus = () => request<{ configured: boolean }>('/api/scene/config')
+export const saveSceneKey = (key: string) => request<{ configured: boolean }>('/api/scene/config', postJson({ key }))
+export const disconnectScene = () => request<{ configured: boolean }>('/api/scene/disconnect', postJson({}))
+export const generateScene = (input: {
+  model: string
+  background: string
+  extra: string
+  images: { type: string; data: string }[]
+}) => request<{ type: string; data: string; model: string }>('/api/scene/generate', postJson(input))
+
+export const LISTING_SHEET_URL = '/api/drive/sheet.xlsx'
+
 export type Estimate = { credits: number; usd: number }
 
 /** Cost of a single generation with these settings, straight from the API. */
